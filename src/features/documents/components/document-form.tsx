@@ -3,9 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
 
+import { CountryCombobox } from "@/components/forms/country-combobox";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,19 +28,23 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { COUNTRY_CODES, countryName } from "@/lib/data/countries";
+import { useExpiryScan } from "@/features/ocr/use-expiry-scan";
+import type { IsoDate } from "@/lib/domain/dates";
 import { applyFieldErrors } from "@/lib/forms";
+import { routes } from "@/lib/routes";
 
 import { createDocument, updateDocument } from "../actions";
 import { DOCUMENT_TYPE_META, DOCUMENT_TYPES } from "../constants";
+import { PhotoError } from "../photos/prepare-photo";
+import { uploadDocumentPhoto } from "../photos/upload-photo";
+import { usePhotoPicker } from "../photos/use-photo-picker";
 import type { PersonOption } from "../queries";
 import {
   type DocumentFormValues,
   type DocumentInput,
   documentSchema,
 } from "../schema";
-
-const NO_COUNTRY = "none";
+import { type ScanFill, SmartScanPanel } from "./smart-scan-panel";
 
 type Props = {
   people: PersonOption[];
@@ -45,6 +52,9 @@ type Props = {
   /** Present when editing an existing document. */
   documentId?: string;
   cancelHref: string;
+  householdId: string;
+  /** Today in the user's time zone, used to rank scanned dates. */
+  today: IsoDate;
 };
 
 export function DocumentForm({
@@ -52,7 +62,12 @@ export function DocumentForm({
   defaultValues,
   documentId,
   cancelHref,
+  householdId,
+  today,
 }: Props) {
+  const router = useRouter();
+  const picker = usePhotoPicker();
+  const scanner = useExpiryScan(today);
   const [formError, setFormError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const isEdit = Boolean(documentId);
@@ -62,37 +77,95 @@ export function DocumentForm({
     control,
     handleSubmit,
     setError,
+    setValue,
+    getValues,
     formState: { errors },
   } = useForm<DocumentFormValues, unknown, DocumentInput>({
     resolver: zodResolver(documentSchema),
     defaultValues,
   });
 
-  // Sorted country names, built once per page load.
-  const countries = useMemo(
-    () =>
-      COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort(
-        (a, b) => a.name.localeCompare(b.name),
-      ),
-    [],
-  );
-
   const selectedType = useWatch({ control, name: "type" });
   const titleHint = DOCUMENT_TYPE_META[selectedType]?.hint ?? "";
 
   // `values` has already been through the Zod schema in the browser, so the
   // document number is down to its last 4 characters at this point.
+  /** Puts smart scan results into the form; the user still reviews and saves. */
+  function applyScan(fill: ScanFill): number {
+    const options = { shouldDirty: true, shouldValidate: true } as const;
+    let count = 0;
+    if (fill.type) {
+      setValue("type", fill.type, options);
+      count++;
+    }
+    if (fill.personId) {
+      setValue("personId", fill.personId, options);
+      count++;
+    }
+    // Never overwrite a name the user already typed.
+    if (fill.title && !getValues("title")?.trim()) {
+      setValue("title", fill.title, options);
+      count++;
+    }
+    if (fill.documentNumber) {
+      setValue("documentNumber", fill.documentNumber, options);
+      count++;
+    }
+    if (fill.issuingCountry) {
+      setValue("issuingCountry", fill.issuingCountry, options);
+      count++;
+    }
+    if (fill.issueDate) {
+      setValue("issueDate", fill.issueDate, options);
+      count++;
+    }
+    if (fill.expiryDate) {
+      setValue("expiryDate", fill.expiryDate, options);
+      count++;
+    }
+    return count;
+  }
+
   const onSubmit = handleSubmit((values) => {
     setFormError(undefined);
     startTransition(async () => {
-      const result = isEdit
-        ? await updateDocument(documentId, values)
-        : await createDocument(values);
-      // Success redirects to the detail page; we only handle failures here.
-      if (result && !result.ok) {
+      if (isEdit) {
+        // Success redirects to the detail page; only failures come back.
+        const result = await updateDocument(documentId, values);
+        if (result && !result.ok) {
+          setFormError(result.error);
+          applyFieldErrors(setError, result.fieldErrors);
+        }
+        return;
+      }
+
+      const result = await createDocument(values);
+      if (!result.ok) {
         setFormError(result.error);
         applyFieldErrors(setError, result.fieldErrors);
+        return;
       }
+
+      const newId = result.data!.id;
+      // The scanned photo is uploaded only now, after the user saved.
+      if (picker.photo) {
+        try {
+          await uploadDocumentPhoto({
+            householdId,
+            documentId: newId,
+            file: picker.photo.file,
+            extension: picker.photo.extension,
+            side: "front",
+          });
+        } catch (error) {
+          toast.error(
+            `The document was saved, but the photo was not: ${
+              error instanceof PhotoError ? error.message : "upload failed."
+            }`,
+          );
+        }
+      }
+      router.push(`${routes.documents}/${newId}?saved=created`);
     });
   });
 
@@ -100,6 +173,15 @@ export function DocumentForm({
     <form onSubmit={onSubmit} noValidate className="max-w-2xl">
       <FieldGroup>
         <FormAlert message={formError} />
+
+        {!isEdit && (
+          <SmartScanPanel
+            picker={picker}
+            scanner={scanner}
+            people={people}
+            onApply={applyScan}
+          />
+        )}
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field data-invalid={!!errors.type}>
@@ -211,28 +293,12 @@ export function DocumentForm({
               control={control}
               name="issuingCountry"
               render={({ field }) => (
-                <Select
-                  value={field.value || NO_COUNTRY}
-                  onValueChange={(v) =>
-                    field.onChange(v === NO_COUNTRY ? "" : v)
-                  }
-                >
-                  <SelectTrigger
-                    id="issuingCountry"
-                    className="w-full"
-                    aria-invalid={!!errors.issuingCountry}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-72">
-                    <SelectItem value={NO_COUNTRY}>Not specified</SelectItem>
-                    {countries.map(({ code, name }) => (
-                      <SelectItem key={code} value={code}>
-                        {name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <CountryCombobox
+                  id="issuingCountry"
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  invalid={!!errors.issuingCountry}
+                />
               )}
             />
             <FieldError errors={[errors.issuingCountry]} />

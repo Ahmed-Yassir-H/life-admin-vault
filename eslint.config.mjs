@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated copies of third-party files (scripts/copy-tesseract-assets.mjs).
+    "public/tesseract/**",
   ]),
 ]);
 

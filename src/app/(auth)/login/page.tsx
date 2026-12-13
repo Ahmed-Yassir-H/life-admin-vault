@@ -8,6 +8,8 @@ export const metadata: Metadata = { title: "Sign in" };
 const errorMessages: Record<string, string> = {
   link_invalid:
     "That link is invalid or has expired. Please sign in or request a new link.",
+  session_ended:
+    "Your session has ended because the account no longer exists. Sign in again or create a new account.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {

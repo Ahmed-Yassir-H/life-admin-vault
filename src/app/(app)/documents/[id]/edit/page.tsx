@@ -33,6 +33,8 @@ export default async function EditDocumentPage({
       <DocumentForm
         people={people}
         documentId={document.id}
+        householdId={household.id}
+        today={household.today}
         cancelHref={detailHref}
         defaultValues={{
           personId: document.person_id,

@@ -6,6 +6,7 @@ export const routes = {
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   authConfirm: "/auth/confirm",
+  sessionEnded: "/auth/session-ended",
   dashboard: "/dashboard",
   documents: "/documents",
   subscriptions: "/subscriptions",

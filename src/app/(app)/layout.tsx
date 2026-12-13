@@ -9,6 +9,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { requireUser } from "@/lib/auth/session";
+import { getActiveHousehold } from "@/lib/household";
 
 /**
  * Shell for every signed-in page. proxy.ts already redirects signed-out
@@ -17,6 +18,9 @@ import { requireUser } from "@/lib/auth/session";
  */
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
+  // Also confirms the account still exists (see getActiveHousehold); cached,
+  // so pages that call it again cost nothing extra.
+  await getActiveHousehold();
   const sidebarCookie = (await cookies()).get("sidebar_state")?.value;
 
   return (

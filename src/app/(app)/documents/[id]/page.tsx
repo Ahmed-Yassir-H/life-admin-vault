@@ -1,23 +1,18 @@
-import { ArrowLeft, Bell, BellOff, Camera, Pencil } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
-import { EmptyState } from "@/components/empty-state";
 import { PersonChip } from "@/components/person-chip";
 import { SavedToast } from "@/components/saved-toast";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DOCUMENT_TYPE_META } from "@/features/documents/constants";
 import { DeleteDocumentButton } from "@/features/documents/components/delete-document-button";
+import { DocumentPhotos } from "@/features/documents/photos/document-photos";
 import { getDocument } from "@/features/documents/queries";
 import { documentIdSchema } from "@/features/documents/schema";
 import { countryName } from "@/lib/data/countries";
@@ -158,19 +153,15 @@ export default async function DocumentPage({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Photos</CardTitle>
-            <CardDescription>Front and back, stored privately.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <EmptyState
-              icon={Camera}
-              title="Photo upload is coming soon"
-              description="You will be able to scan a photo and let the app read the expiry date."
-            />
-          </CardContent>
-        </Card>
+        <Suspense fallback={<Skeleton className="h-72 rounded-xl" />}>
+          <DocumentPhotos
+            householdId={household.id}
+            documentId={document.id}
+            documentTitle={document.title}
+            editable={editable}
+            today={household.today}
+          />
+        </Suspense>
       </div>
     </>
   );

@@ -26,6 +26,8 @@ export default async function NewDocumentPage() {
       />
       <DocumentForm
         people={people}
+        householdId={household.id}
+        today={household.today}
         cancelHref={routes.documents}
         defaultValues={{
           personId: me?.id ?? "",

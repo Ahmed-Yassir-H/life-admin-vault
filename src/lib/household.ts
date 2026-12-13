@@ -1,9 +1,11 @@
 import "server-only";
 
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { requireUser } from "@/lib/auth/session";
 import { type IsoDate, todayInTimeZone } from "@/lib/domain/dates";
+import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import type { HouseholdRole } from "@/types/db";
 
@@ -42,7 +44,7 @@ export const getActiveHousehold = cache(async (): Promise<ActiveHousehold> => {
         .from("profiles")
         .select("active_household_id, timezone")
         .eq("id", user.id)
-        .single(),
+        .maybeSingle(),
       supabase
         .from("household_members")
         .select("role, household:households (id, name, base_currency)")
@@ -53,6 +55,11 @@ export const getActiveHousehold = cache(async (): Promise<ActiveHousehold> => {
   if (profileError || error) {
     throw new Error("Could not load your household.");
   }
+
+  // A valid login token but no profile means the account was deleted while
+  // the token (which lasts up to an hour) was still in the browser. End the
+  // session cleanly instead of crashing.
+  if (!profile) redirect(routes.sessionEnded);
 
   // Prefer the saved active household; fall back to the first one joined.
   const membership =
