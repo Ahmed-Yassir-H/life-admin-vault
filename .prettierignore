@@ -2,5 +2,4 @@
 node_modules
 package-lock.json
 src/components/ui
-src/types/database.ts
 supabase/.temp

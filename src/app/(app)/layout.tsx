@@ -36,12 +36,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <ThemeToggle />
           </div>
         </header>
-        <main
+        <div
           id="main"
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:p-8"
+          tabIndex={-1}
+          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 outline-none md:p-8"
         >
           {children}
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
