@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+
+import { AuthHeading } from "@/features/auth/components/auth-heading";
+import { LoginForm } from "@/features/auth/components/login-form";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+const errorMessages: Record<string, string> = {
+  link_invalid:
+    "That link is invalid or has expired. Please sign in or request a new link.",
+};
+
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { next, error } = await searchParams;
+
+  return (
+    <>
+      <AuthHeading
+        title="Welcome back"
+        description="Sign in to see what needs your attention."
+      />
+      <LoginForm
+        next={typeof next === "string" ? next : undefined}
+        initialError={
+          typeof error === "string" ? errorMessages[error] : undefined
+        }
+      />
+    </>
+  );
+}

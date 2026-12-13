@@ -1,0 +1,48 @@
+import { cookies } from "next/headers";
+
+import { AppSidebar } from "@/components/layout/app-sidebar";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { Separator } from "@/components/ui/separator";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { requireUser } from "@/lib/auth/session";
+
+/**
+ * Shell for every signed-in page. proxy.ts already redirects signed-out
+ * visitors, but we check again here: the proxy is a fast first filter,
+ * not the security boundary.
+ */
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const user = await requireUser();
+  const sidebarCookie = (await cookies()).get("sidebar_state")?.value;
+
+  return (
+    <SidebarProvider defaultOpen={sidebarCookie !== "false"}>
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+      <AppSidebar user={user} />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-1 h-4" />
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
+          </div>
+        </header>
+        <main
+          id="main"
+          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:p-8"
+        >
+          {children}
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
