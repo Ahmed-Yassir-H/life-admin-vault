@@ -5,14 +5,17 @@ import { SignUpForm } from "@/features/auth/components/signup-form";
 
 export const metadata: Metadata = { title: "Create account" };
 
-export default function SignUpPage() {
+export default async function SignUpPage({
+  searchParams,
+}: PageProps<"/signup">) {
+  const { next } = await searchParams;
   return (
     <>
       <AuthHeading
         title="Create your vault"
         description="Free, private, and takes under a minute."
       />
-      <SignUpForm />
+      <SignUpForm next={typeof next === "string" ? next : undefined} />
     </>
   );
 }

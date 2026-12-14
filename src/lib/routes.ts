@@ -12,6 +12,8 @@ export const routes = {
   subscriptions: "/subscriptions",
   household: "/household",
   settings: "/settings",
+  welcome: "/welcome",
+  invite: "/invite",
 } as const;
 
 /** Pages that need a signed-in user. */
@@ -21,6 +23,7 @@ export const protectedPrefixes = [
   routes.subscriptions,
   routes.household,
   routes.settings,
+  routes.welcome,
 ] as const;
 
 /** Pages a signed-in user has no reason to see (they get sent to the dashboard). */

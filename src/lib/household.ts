@@ -66,11 +66,9 @@ export const getActiveHousehold = cache(async (): Promise<ActiveHousehold> => {
     memberships.find((m) => m.household?.id === profile.active_household_id) ??
     memberships[0];
 
-  if (!membership?.household) {
-    // Every account gets a household at sign up; this only happens if the
-    // user left all of them. Phase 6 adds a "create household" screen.
-    throw new Error("You are not a member of any household yet.");
-  }
+  // Every account gets a household at sign up, so this only happens after
+  // leaving or deleting all of them: offer to create a new one.
+  if (!membership?.household) redirect(routes.welcome);
 
   return {
     id: membership.household.id,

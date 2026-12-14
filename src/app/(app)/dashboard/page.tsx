@@ -7,6 +7,7 @@ import {
 import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/empty-state";
+import { SavedToast } from "@/components/saved-toast";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Card,
@@ -17,6 +18,11 @@ import {
 import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
+
+const SAVED_MESSAGES = {
+  household_deleted: "Household deleted.",
+  left: "You left the household.",
+};
 
 const overview = [
   { label: "Expiring soon", value: "0", icon: CalendarClock },
@@ -30,6 +36,7 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <SavedToast messages={SAVED_MESSAGES} />
       <PageHeader
         title={firstName ? `Hello, ${firstName}` : "Hello"}
         description="Here is what needs your attention."

@@ -615,6 +615,8 @@ export type Database = {
           expires_at: string;
           household_name: string;
           invited_by_name: string;
+          is_for_me: boolean;
+          is_inviter: boolean;
           role: Database["public"]["Enums"]["household_role"];
           status: string;
         }[];

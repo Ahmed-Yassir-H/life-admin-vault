@@ -9,6 +9,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { requireUser } from "@/lib/auth/session";
+import { listMyHouseholds } from "@/features/households/queries";
 import { getActiveHousehold } from "@/lib/household";
 
 /**
@@ -20,7 +21,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   // Also confirms the account still exists (see getActiveHousehold); cached,
   // so pages that call it again cost nothing extra.
-  await getActiveHousehold();
+  const [household, households] = await Promise.all([
+    getActiveHousehold(),
+    listMyHouseholds(),
+  ]);
   const sidebarCookie = (await cookies()).get("sidebar_state")?.value;
 
   return (
@@ -31,7 +35,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       >
         Skip to content
       </a>
-      <AppSidebar user={user} />
+      <AppSidebar
+        user={user}
+        households={households}
+        activeHouseholdId={household.id}
+        baseCurrency={household.baseCurrency}
+      />
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1" />

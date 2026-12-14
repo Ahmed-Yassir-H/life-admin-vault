@@ -21,10 +21,21 @@ import {
 import type { CurrentUser } from "@/lib/auth/session";
 import { routes } from "@/lib/routes";
 
+import { type HouseholdOption, HouseholdSwitcher } from "./household-switcher";
 import { isActivePath, mainNav, type NavItem, secondaryNav } from "./nav-items";
 import { UserMenu } from "./user-menu";
 
-export function AppSidebar({ user }: { user: CurrentUser }) {
+export function AppSidebar({
+  user,
+  households,
+  activeHouseholdId,
+  baseCurrency,
+}: {
+  user: CurrentUser;
+  households: HouseholdOption[];
+  activeHouseholdId: string;
+  baseCurrency: string;
+}) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-14 justify-center border-b px-4 group-data-[collapsible=icon]:px-2">
@@ -35,6 +46,13 @@ export function AppSidebar({ user }: { user: CurrentUser }) {
       </SidebarHeader>
 
       <SidebarContent>
+        <SidebarGroup>
+          <HouseholdSwitcher
+            households={households}
+            activeId={activeHouseholdId}
+            baseCurrency={baseCurrency}
+          />
+        </SidebarGroup>
         <SidebarGroup>
           <SidebarGroupLabel>Vault</SidebarGroupLabel>
           <SidebarGroupContent>

@@ -23,7 +23,7 @@ import { routes } from "@/lib/routes";
 import { signUp } from "../actions";
 import { type SignUpInput, signUpSchema } from "../schema";
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string }) {
   const [formError, setFormError] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [isPending, startTransition] = useTransition();
@@ -46,7 +46,7 @@ export function SignUpForm() {
   const onSubmit = handleSubmit((values) => {
     setFormError(undefined);
     startTransition(async () => {
-      const result = await signUp(values);
+      const result = await signUp(values, next);
       if (!result) return;
       if (result.ok) {
         setSentTo(values.email);
@@ -72,7 +72,15 @@ export function SignUpForm() {
           finish creating your account.
         </p>
         <Button asChild variant="outline" className="mt-2">
-          <Link href={routes.login}>Back to sign in</Link>
+          <Link
+            href={
+              next
+                ? `${routes.login}?next=${encodeURIComponent(next)}`
+                : routes.login
+            }
+          >
+            Back to sign in
+          </Link>
         </Button>
       </div>
     );
@@ -141,7 +149,11 @@ export function SignUpForm() {
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link
-            href={routes.login}
+            href={
+              next
+                ? `${routes.login}?next=${encodeURIComponent(next)}`
+                : routes.login
+            }
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
             Sign in

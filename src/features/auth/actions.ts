@@ -74,7 +74,10 @@ export async function signIn(
   redirect(safeRedirectPath(next));
 }
 
-export async function signUp(input: unknown): Promise<ActionResult> {
+export async function signUp(
+  input: unknown,
+  next?: string | null,
+): Promise<ActionResult> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return validationFailed(parsed.error);
 
@@ -85,7 +88,8 @@ export async function signUp(input: unknown): Promise<ActionResult> {
     password,
     options: {
       data: { full_name: fullName },
-      emailRedirectTo: confirmUrl(routes.dashboard),
+      // After confirming, continue where they were going (e.g. an invite).
+      emailRedirectTo: confirmUrl(safeRedirectPath(next)),
     },
   });
 
@@ -108,7 +112,7 @@ export async function signUp(input: unknown): Promise<ActionResult> {
   }
 
   // If email confirmation is switched off, Supabase signs the user in at once.
-  if (data.session) redirect(routes.dashboard);
+  if (data.session) redirect(safeRedirectPath(next));
 
   return {
     ok: true,
@@ -116,10 +120,14 @@ export async function signUp(input: unknown): Promise<ActionResult> {
   };
 }
 
-export async function signOut(): Promise<void> {
+/** Signs out; `next` lets the user come back (e.g. to an invite) after signing in again. */
+export async function signOut(next?: string | null): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect(routes.login);
+  const after = next ? safeRedirectPath(next, "") : "";
+  redirect(
+    after ? `${routes.login}?next=${encodeURIComponent(after)}` : routes.login,
+  );
 }
 
 export async function requestPasswordReset(

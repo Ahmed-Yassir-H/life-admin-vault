@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(21);
 
 create schema tests;
 grant usage on schema tests to anon, authenticated;
@@ -29,7 +29,9 @@ insert into public.household_invites (household_id, email, role, token_hash, exp
   ('aaaaaaaa-0000-0000-0000-00000000000a', 'BOB@example.com', 'member',
    encode(sha256('valid-token-0123456789-abcdefghijklmnop'::bytea), 'hex'), now() + interval '7 days'),
   ('aaaaaaaa-0000-0000-0000-00000000000a', 'late@example.com', 'viewer',
-   encode(sha256('expired-token-0123456789-abcdefghijklm'::bytea), 'hex'), now() - interval '1 day');
+   encode(sha256('expired-token-0123456789-abcdefghijklm'::bytea), 'hex'), now() - interval '1 day'),
+  ('aaaaaaaa-0000-0000-0000-00000000000a', 'samtaylor@example.com', 'member',
+   encode(sha256('typo-token-0123456789-abcdefghijklmnopqr'::bytea), 'hex'), now() + interval '7 days');
 
 -- ---------------------------------------------------------------------------
 -- create_household
@@ -57,11 +59,43 @@ select is(
 
 select is(
   (select email_hint from public.get_invite_preview('valid-token-0123456789-abcdefghijklmnop')),
-  'B***@example.com', 'invite preview hides most of the email address');
+  'B•••@example.com', 'invite preview hides most of a short email address');
 
 select is(
   (select count(*) from public.get_invite_preview('wrong-token-0123456789-abcdefghijklmnop')),
   0::bigint, 'a wrong token reveals nothing');
+
+select is(
+  (select email_hint from public.get_invite_preview('typo-token-0123456789-abcdefghijklmnopqr')),
+  'sa••••••r@example.com',
+  'longer emails show first 2 and last letter, so a typo (samtaylor vs samtaylor2) is visible');
+
+-- Who is looking at the link? The page uses this to explain instead of failing.
+reset role;
+-- A real signed-out request carries no user id in its token.
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+set local role anon;
+select is(
+  (select is_for_me from public.get_invite_preview('valid-token-0123456789-abcdefghijklmnop')),
+  null::boolean, 'signed-out visitors get no answer about whose invite it is');
+
+select tests.login_as('44444444-4444-4444-4444-444444444444');
+select is(
+  (select is_for_me from public.get_invite_preview('valid-token-0123456789-abcdefghijklmnop')),
+  false, 'the preview tells another account the invite is not for them');
+
+select tests.login_as('22222222-2222-2222-2222-222222222222');
+select is(
+  (select is_for_me from public.get_invite_preview('valid-token-0123456789-abcdefghijklmnop')),
+  true, 'the preview recognises the invited account (case-insensitive)');
+
+select tests.login_as('11111111-1111-1111-1111-111111111111');
+insert into public.household_invites (household_id, email, role, token_hash)
+values ('aaaaaaaa-0000-0000-0000-00000000000a', 'someone@example.com', 'viewer',
+        encode(sha256('alice-own-token-0123456789-abcdefghijk'::bytea), 'hex'));
+select is(
+  (select is_inviter from public.get_invite_preview('alice-own-token-0123456789-abcdefghijk')),
+  true, 'the preview recognises the person who created the invite');
 
 -- Mallory got hold of Bob's link: it must not work for her.
 select tests.login_as('44444444-4444-4444-4444-444444444444');
