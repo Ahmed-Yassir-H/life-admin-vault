@@ -604,6 +604,31 @@ export type Database = {
         };
         Returns: undefined;
       };
+      claim_reminders: {
+        Args: { p_items: Json };
+        Returns: {
+          attempts: number;
+          created_at: string;
+          document_id: string | null;
+          due_date: string;
+          error: string | null;
+          household_id: string;
+          id: number;
+          offset_days: number;
+          provider_message_id: string | null;
+          sent_at: string | null;
+          status: Database["public"]["Enums"]["reminder_status"];
+          subject: string | null;
+          subscription_id: string | null;
+          user_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "reminder_log";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       create_household: {
         Args: { p_base_currency?: string; p_name: string };
         Returns: string;
@@ -620,6 +645,10 @@ export type Database = {
           role: Database["public"]["Enums"]["household_role"];
           status: string;
         }[];
+      };
+      orphaned_photo_paths: {
+        Args: { p_older_than?: string };
+        Returns: string[];
       };
       transfer_ownership: {
         Args: { p_household_id: string; p_new_owner_id: string };

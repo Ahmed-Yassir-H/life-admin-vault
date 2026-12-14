@@ -13,6 +13,8 @@ import {
 } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/session";
 import { canEdit, canManage } from "@/lib/domain/roles";
+import { sendEmail } from "@/lib/email/send";
+import { inviteEmail } from "@/lib/email/templates";
 import { publicEnv } from "@/lib/env/public";
 import { getActiveHousehold } from "@/lib/household";
 import { routes } from "@/lib/routes";
@@ -181,7 +183,7 @@ export async function deleteHousehold(
  */
 export async function createInvite(
   input: unknown,
-): Promise<ActionResult<{ link: string; email: string }>> {
+): Promise<ActionResult<{ link: string; email: string; emailed: boolean }>> {
   const user = await requireUser();
   const household = await getActiveHousehold();
   if (!canManage(household.role)) {
@@ -251,7 +253,21 @@ export async function createInvite(
     `/invite/${token}`,
     publicEnv.NEXT_PUBLIC_SITE_URL,
   ).toString();
-  return { ok: true, data: { link, email } };
+
+  // Email the link. If email is not set up (or fails), the person who
+  // invited can still copy the link from the screen, so this never blocks.
+  const message = inviteEmail({
+    inviterName: user.fullName ?? user.email,
+    householdName: household.name,
+    role,
+    link,
+  });
+  const sent = await sendEmail({ to: email, ...message });
+  if (sent.status === "failed") {
+    console.error("[invite] email failed", { household: household.id });
+  }
+
+  return { ok: true, data: { link, email, emailed: sent.status === "sent" } };
 }
 
 export async function revokeInvite(inviteId: unknown): Promise<ActionResult> {

@@ -43,7 +43,11 @@ export function InvitesCard({
   myRole: HouseholdRole;
 }) {
   const { run, isPending: isRevoking } = useAction();
-  const [created, setCreated] = useState<{ link: string; email: string }>();
+  const [created, setCreated] = useState<{
+    link: string;
+    email: string;
+    emailed: boolean;
+  }>();
   const [copied, setCopied] = useState(false);
   const [formError, setFormError] = useState<string>();
   const [isPending, startTransition] = useTransition();
@@ -145,12 +149,17 @@ export function InvitesCard({
         {created && (
           <Alert role="status">
             <MailPlus />
-            <AlertTitle>Invite link for {created.email}</AlertTitle>
+            <AlertTitle>
+              {created.emailed ? "Invite emailed to" : "Invite link for"}{" "}
+              {created.email}
+            </AlertTitle>
             <AlertDescription className="flex flex-col gap-2">
               <span>
-                Send this link to them. Copy it now: for security only a
-                fingerprint of it is stored, so it cannot be shown again.
-                (Sending invites by email arrives in the next phase.)
+                {created.emailed
+                  ? "We emailed them the invite. You can also send the link yourself. "
+                  : "Send this link to them. "}
+                Copy it now: for security only a fingerprint of it is stored, so
+                it cannot be shown again.
               </span>
               <div className="flex w-full gap-2">
                 <Input

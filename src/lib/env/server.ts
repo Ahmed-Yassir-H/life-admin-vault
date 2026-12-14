@@ -11,13 +11,20 @@ import { z } from "zod";
  * `requireServerEnv()` so the app still boots while those features are not
  * configured yet.
  */
+/** `KEY=` (empty) in an env file means "not set", not an invalid value. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
+
 const serverEnvSchema = z.object({
-  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
-  RESEND_API_KEY: z.string().min(1).optional(),
-  EMAIL_FROM: z.string().min(3).optional(),
-  CRON_SECRET: z.string().min(32).optional(),
-  UNSUBSCRIBE_SECRET: z.string().min(32).optional(),
-  DEMO_EMAIL: z.email().optional(),
+  SUPABASE_SECRET_KEY: optional(z.string().min(1)),
+  RESEND_API_KEY: optional(z.string().min(1)),
+  // "Life Admin Vault <reminders@your-domain.is-a.dev>"
+  EMAIL_FROM: optional(z.string().min(3)),
+  CRON_SECRET: optional(z.string().min(32)),
+  UNSUBSCRIBE_SECRET: optional(z.string().min(32)),
+  DEMO_EMAIL: optional(z.email()),
+  // Local development only: Mailpit (from `supabase start`) catches emails.
+  MAILPIT_URL: optional(z.url()),
 });
 
 type ServerEnv = z.infer<typeof serverEnvSchema>;
