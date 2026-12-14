@@ -12,6 +12,8 @@ import {
   validationFailed,
 } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/session";
+import { demoLocked } from "@/lib/demo";
+import { removeHouseholdPhotos } from "@/features/documents/photos/cleanup";
 import { canEdit, canManage } from "@/lib/domain/roles";
 import { sendEmail } from "@/lib/email/send";
 import { inviteEmail } from "@/lib/email/templates";
@@ -130,6 +132,8 @@ export async function updateHouseholdSettings(
 export async function deleteHousehold(
   confirmName: unknown,
 ): Promise<ActionResult> {
+  const locked = demoLocked(await requireUser());
+  if (locked) return locked;
   const household = await getActiveHousehold();
   if (household.role !== "owner") {
     return failure("Only the owner can delete the household.");
@@ -144,19 +148,7 @@ export async function deleteHousehold(
 
   const supabase = await createClient();
 
-  // Photos live in storage, outside the database cascade: remove them first.
-  const { data: files } = await supabase
-    .from("document_files")
-    .select("storage_path")
-    .eq("household_id", household.id);
-  const paths = (files ?? []).map((f) => f.storage_path);
-  for (let i = 0; i < paths.length; i += 100) {
-    const { error } = await supabase.storage
-      .from("document-files")
-      .remove(paths.slice(i, i + 100));
-    if (error)
-      console.error("[storage] orphaned photos", { count: paths.length });
-  }
+  await removeHouseholdPhotos(supabase, household.id);
 
   const { data, error } = await supabase
     .from("households")
@@ -184,6 +176,8 @@ export async function deleteHousehold(
 export async function createInvite(
   input: unknown,
 ): Promise<ActionResult<{ link: string; email: string; emailed: boolean }>> {
+  const locked = demoLocked(await requireUser());
+  if (locked) return locked;
   const user = await requireUser();
   const household = await getActiveHousehold();
   if (!canManage(household.role)) {
@@ -313,6 +307,8 @@ export async function acceptInvite(token: unknown): Promise<ActionResult> {
 // ---------------------------------------------------------------------------
 
 export async function changeMemberRole(input: unknown): Promise<ActionResult> {
+  const locked = demoLocked(await requireUser());
+  if (locked) return locked;
   const household = await getActiveHousehold();
   const parsed = roleChangeSchema.safeParse(input);
   if (!parsed.success) return failure("Choose a valid role.");
@@ -332,6 +328,8 @@ export async function changeMemberRole(input: unknown): Promise<ActionResult> {
 export async function transferOwnership(
   userId: unknown,
 ): Promise<ActionResult> {
+  const locked = demoLocked(await requireUser());
+  if (locked) return locked;
   const household = await getActiveHousehold();
   const id = z.uuid().safeParse(userId);
   if (!id.success) return failure("That person could not be found.");
@@ -348,6 +346,8 @@ export async function transferOwnership(
 }
 
 export async function removeMember(userId: unknown): Promise<ActionResult> {
+  const locked = demoLocked(await requireUser());
+  if (locked) return locked;
   const user = await requireUser();
   const household = await getActiveHousehold();
   const id = z.uuid().safeParse(userId);
@@ -372,6 +372,8 @@ export async function removeMember(userId: unknown): Promise<ActionResult> {
 }
 
 export async function leaveHousehold(): Promise<ActionResult> {
+  const locked = demoLocked(await requireUser());
+  if (locked) return locked;
   const user = await requireUser();
   const household = await getActiveHousehold();
   if (household.role === "owner") {

@@ -9,6 +9,7 @@ import {
   validationFailed,
 } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/session";
+import { demoLocked, isDemoEmail } from "@/lib/demo";
 import { publicEnv } from "@/lib/env/public";
 import { routes, safeRedirectPath } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -137,10 +138,13 @@ export async function requestPasswordReset(
   if (!parsed.success) return validationFailed(parsed.error);
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(
-    parsed.data.email,
-    { redirectTo: confirmUrl(routes.resetPassword) },
-  );
+  // The demo account never gets email (its address is not a real inbox).
+  // Same answer as always, so the form does not reveal anything.
+  const { error } = isDemoEmail(parsed.data.email)
+    ? { error: null }
+    : await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+        redirectTo: confirmUrl(routes.resetPassword),
+      });
 
   if (error) {
     // Log for us, but answer the same way so the form does not reveal accounts.
@@ -158,7 +162,8 @@ export async function requestPasswordReset(
 }
 
 export async function updatePassword(input: unknown): Promise<ActionResult> {
-  await requireUser();
+  const locked = demoLocked(await requireUser());
+  if (locked) return locked;
 
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) return validationFailed(parsed.error);

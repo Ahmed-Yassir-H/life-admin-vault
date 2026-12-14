@@ -10,6 +10,8 @@ export type CurrentUser = {
   id: string;
   email: string;
   fullName: string | null;
+  /** The shared demo account. Set by the server (app_metadata), so users cannot fake it. */
+  isDemo: boolean;
 };
 
 /**
@@ -28,6 +30,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const { claims } = data;
   const metadata = (claims.user_metadata ?? {}) as Record<string, unknown>;
+  const appMetadata = (claims.app_metadata ?? {}) as Record<string, unknown>;
 
   return {
     id: claims.sub,
@@ -36,6 +39,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       typeof metadata.full_name === "string" && metadata.full_name.trim()
         ? metadata.full_name.trim()
         : null,
+    isDemo: appMetadata.demo === true,
   };
 });
 

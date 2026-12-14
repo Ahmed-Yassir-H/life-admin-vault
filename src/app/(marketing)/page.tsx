@@ -15,13 +15,20 @@ import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { SavedToast } from "@/components/saved-toast";
 import { Button } from "@/components/ui/button";
+import { DemoButton } from "@/features/demo/components/demo-button";
 import { getCurrentUser } from "@/lib/auth/session";
+import { demoEnabled } from "@/lib/demo";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: { absolute: "Life Admin Vault · Never miss an expiry date again" },
   robots: { index: true, follow: true },
+};
+
+const SAVED_MESSAGES = {
+  account_deleted: "Your account and its data have been deleted.",
 };
 
 const features = [
@@ -77,6 +84,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex min-h-svh flex-col">
+      <SavedToast messages={SAVED_MESSAGES} />
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 p-4 md:px-8">
         <Logo />
         <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
@@ -118,11 +126,14 @@ export default async function HomePage() {
                 <ArrowRight aria-hidden />
               </Link>
             </Button>
-            {!user && (
-              <Button asChild size="lg" variant="outline">
-                <Link href={routes.login}>I already have an account</Link>
-              </Button>
-            )}
+            {!user &&
+              (demoEnabled() ? (
+                <DemoButton size="lg">Try the demo, no sign up</DemoButton>
+              ) : (
+                <Button asChild size="lg" variant="outline">
+                  <Link href={routes.login}>I already have an account</Link>
+                </Button>
+              ))}
           </div>
         </section>
 

@@ -8,6 +8,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { DemoBanner } from "@/features/demo/components/demo-banner";
 import { requireUser } from "@/lib/auth/session";
 import { listMyHouseholds } from "@/features/households/queries";
 import { getActiveHousehold } from "@/lib/household";
@@ -49,6 +50,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <ThemeToggle />
           </div>
         </header>
+        {user.isDemo && <DemoBanner />}
         <div
           id="main"
           tabIndex={-1}

@@ -15,6 +15,7 @@ import { HouseholdForm } from "@/features/households/components/household-form";
 import { InvitesCard } from "@/features/households/components/invites-card";
 import { MembersCard } from "@/features/households/components/members-card";
 import { getHouseholdOverview } from "@/features/households/queries";
+import { requireUser } from "@/lib/auth/session";
 import { canEdit, canManage, ROLE_LABELS } from "@/lib/domain/roles";
 import { getActiveHousehold } from "@/lib/household";
 
@@ -26,7 +27,10 @@ const SAVED_MESSAGES = {
 };
 
 export default async function HouseholdPage() {
-  const household = await getActiveHousehold();
+  const [user, household] = await Promise.all([
+    requireUser(),
+    getActiveHousehold(),
+  ]);
   const overview = await getHouseholdOverview(household.id);
   const manager = canManage(household.role);
 
@@ -45,9 +49,21 @@ export default async function HouseholdPage() {
             myRole={household.role}
             myUserId={household.userId}
           />
-          {manager && (
-            <InvitesCard invites={overview.invites} myRole={household.role} />
-          )}
+          {manager &&
+            (user.isDemo ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Invite someone</CardTitle>
+                  <CardDescription>
+                    Invites are turned off in the shared demo, because they send
+                    email. In your own vault you can invite people with the role
+                    you choose: admin, member or viewer.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            ) : (
+              <InvitesCard invites={overview.invites} myRole={household.role} />
+            ))}
         </div>
         <div className="flex flex-col gap-6">
           <DependentsCard
@@ -77,7 +93,7 @@ export default async function HouseholdPage() {
               />
             </CardContent>
           </Card>
-          {household.role === "owner" && (
+          {household.role === "owner" && !user.isDemo && (
             <DangerZone householdName={household.name} />
           )}
         </div>

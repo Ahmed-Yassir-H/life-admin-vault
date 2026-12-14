@@ -11,11 +11,17 @@ import { Button } from "@/components/ui/button";
  */
 export default function AppError({
   error,
-  reset,
+  retry,
 }: {
-  error: Error & { digest?: string };
-  reset: () => void;
+  error: unknown;
+  retry: () => void;
 }) {
+  // Server errors arrive as Error with a digest that matches the server log.
+  const digest =
+    error instanceof Error && "digest" in error
+      ? String((error as { digest?: unknown }).digest ?? "")
+      : "";
+
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -33,13 +39,14 @@ export default function AppError({
         <p className="text-sm text-muted-foreground">
           We could not load this page. Your data is safe. Please try again.
         </p>
-        {error.digest && (
+        {digest && (
           <p className="mt-1 font-mono text-xs text-muted-foreground">
-            Reference: {error.digest}
+            Reference: {digest}
           </p>
         )}
       </div>
-      <Button onClick={reset} variant="outline">
+      {/* retry() fetches the page again; reset() would only re-render. */}
+      <Button onClick={retry} variant="outline">
         <RotateCcw aria-hidden /> Try again
       </Button>
     </div>

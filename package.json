@@ -20,7 +20,9 @@
     "db:types": "node scripts/gen-db-types.mjs",
     "check": "npm run lint && npm run typecheck && npm run test",
     "test:db": "supabase test db",
-    "db:lint": "supabase db lint --level warning"
+    "db:lint": "supabase db lint --level warning",
+    "demo:reset": "node scripts/demo-reset.mjs",
+    "demo:images": "node scripts/make-demo-images.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.15",

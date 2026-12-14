@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 import { AuthHeading } from "@/features/auth/components/auth-heading";
 import { LoginForm } from "@/features/auth/components/login-form";
+import { DemoButton } from "@/features/demo/components/demo-button";
+import { demoEnabled } from "@/lib/demo";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -27,6 +29,19 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           typeof error === "string" ? errorMessages[error] : undefined
         }
       />
+      {demoEnabled() && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            or
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <DemoButton className="w-full">Just looking? Try the demo</DemoButton>
+          <p className="text-center text-xs text-muted-foreground">
+            A shared sample household. It resets every night.
+          </p>
+        </div>
+      )}
     </>
   );
 }

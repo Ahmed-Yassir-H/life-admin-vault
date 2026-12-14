@@ -13,6 +13,7 @@ import {
   detectImageMime,
   MIME_BY_EXTENSION,
 } from "@/lib/files/image-signature";
+import { requireUser } from "@/lib/auth/session";
 import { getActiveHousehold } from "@/lib/household";
 import { routes } from "@/lib/routes";
 import { friendlyDbError } from "@/lib/supabase/errors";
@@ -58,6 +59,14 @@ export async function finalizeDocumentPhoto(
     await storage.remove([path]);
     return failure(message);
   };
+
+  // Shared demo: no stranger's photo should ever reach the next visitor.
+  // The file the browser just uploaded is removed straight away.
+  if ((await requireUser()).isDemo) {
+    return discard(
+      "Photo uploads are turned off in the shared demo. Smart scan still works: it reads the photo on your device.",
+    );
+  }
 
   const { count, error: countError } = await supabase
     .from("document_files")

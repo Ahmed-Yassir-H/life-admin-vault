@@ -11,6 +11,7 @@ import { nextRenewal } from "@/lib/domain/renewal";
 import { sendEmail } from "@/lib/email/send";
 import { type ReminderItem, reminderEmail } from "@/lib/email/templates";
 import { serverEnv } from "@/lib/env/server";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -24,26 +25,6 @@ export type JobSummary = {
   emailsSkipped: number;
   orphanedPhotosRemoved: number;
 };
-
-/**
- * Supabase returns at most 1,000 rows per request, so read in pages.
- * (Without this, user number 1,001 would silently never get reminders.)
- */
-async function fetchAll<T>(
-  page: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{ data: T[] | null; error: unknown }>,
-): Promise<T[]> {
-  const size = 1000;
-  const rows: T[] = [];
-  for (let from = 0; ; from += size) {
-    const { data, error } = await page(from, from + size - 1);
-    if (error) throw new Error("Could not read reminder data.");
-    rows.push(...(data ?? []));
-    if (!data || data.length < size) return rows;
-  }
-}
 
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex").slice(0, 32);
