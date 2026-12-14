@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { isCountryCode } from "@/lib/data/countries";
-import { isIsoDate } from "@/lib/domain/dates";
+import { optionalDate, optionalText, text } from "@/lib/validation";
 
 import { DOCUMENT_TYPES } from "./constants";
 
@@ -15,26 +15,8 @@ export function lastFour(raw: string): string | null {
   return cleaned ? cleaned.slice(-4) : null;
 }
 
-/**
- * The browser validates first and sends the CLEANED values (empty fields
- * already turned into null). The server then validates again with this same
- * schema, so every optional field must accept null as well as a string.
- * The "parse twice" unit test guards this.
- */
-const text = z
-  .string()
-  .nullish()
-  .transform((v) => (v ?? "").trim());
-
-const optionalDate = text
-  .refine((v) => v === "" || isIsoDate(v), "Enter a valid date")
-  .transform((v) => (v === "" ? null : v));
-
-const optionalText = (max: number, message: string) =>
-  text
-    .refine((v) => v.length <= max, message)
-    .transform((v) => (v === "" ? null : v));
-
+// Shared helpers that accept both raw form values and already-cleaned
+// values, because the server re-validates what the browser sends.
 export const documentSchema = z
   .object({
     personId: z.uuid("Choose who this document belongs to"),
