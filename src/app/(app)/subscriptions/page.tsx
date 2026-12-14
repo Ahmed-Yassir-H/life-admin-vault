@@ -1,4 +1,4 @@
-import { CreditCard, Plus } from "lucide-react";
+import { CreditCard, Plus, SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -6,12 +6,19 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { SavedToast } from "@/components/saved-toast";
 import { Button } from "@/components/ui/button";
+import { listPeople } from "@/features/documents/queries";
 import { CostSummary } from "@/features/subscriptions/components/cost-summary";
+import { SubscriptionFilters } from "@/features/subscriptions/components/subscription-filters";
 import {
   describeRenewal,
   SubscriptionList,
   withNextRenewal,
 } from "@/features/subscriptions/components/subscription-list";
+import {
+  filterSubscriptions,
+  hasActiveSubscriptionFilters,
+  parseSubscriptionFilters,
+} from "@/features/subscriptions/filters";
 import { listSubscriptions } from "@/features/subscriptions/queries";
 import { totalsByCurrency } from "@/lib/domain/costs";
 import { canEdit } from "@/lib/domain/roles";
@@ -29,11 +36,18 @@ export default async function SubscriptionsPage({
   searchParams,
 }: PageProps<"/subscriptions">) {
   const household = await getActiveHousehold();
-  const { currency: currencyParam } = await searchParams;
-  const subscriptions = withNextRenewal(
-    await listSubscriptions(household.id),
-    household.today,
-  );
+  const params = await searchParams;
+  const currencyParam = params.currency;
+  const filters = parseSubscriptionFilters(params);
+  const [rows, people] = await Promise.all([
+    listSubscriptions(household.id),
+    listPeople(household.id),
+  ]);
+  const subscriptions = withNextRenewal(rows, household.today);
+  // Totals and the chart always use every subscription; filters only
+  // narrow the list below them.
+  const visible = filterSubscriptions(subscriptions, filters);
+  const filtering = hasActiveSubscriptionFilters(filters);
   const editable = canEdit(household.role);
 
   const totals = totalsByCurrency(subscriptions);
@@ -101,11 +115,30 @@ export default async function SubscriptionsPage({
             <h2 id="all-subscriptions" className="font-medium">
               All subscriptions
             </h2>
-            <SubscriptionList
-              subscriptions={subscriptions}
-              today={household.today}
-              editable={editable}
-            />
+            <SubscriptionFilters filters={filters} people={people} />
+            {filtering && (
+              <p className="text-sm text-muted-foreground" role="status">
+                Showing {visible.length} of {subscriptions.length} subscriptions
+              </p>
+            )}
+            {visible.length > 0 ? (
+              <SubscriptionList
+                subscriptions={visible}
+                today={household.today}
+                editable={editable}
+              />
+            ) : (
+              <EmptyState
+                icon={SearchX}
+                title="No subscriptions match"
+                description="Try a different search, or clear the filters."
+                action={
+                  <Button asChild variant="outline">
+                    <Link href={routes.subscriptions}>Clear filters</Link>
+                  </Button>
+                }
+              />
+            )}
           </section>
         </>
       )}
