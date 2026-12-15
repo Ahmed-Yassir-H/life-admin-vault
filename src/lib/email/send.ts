@@ -1,6 +1,10 @@
 import "server-only";
 
+import nodemailer from "nodemailer";
+
 import { serverEnv } from "@/lib/env/server";
+
+import { smtpFrom, smtpOptions } from "./smtp";
 
 export type EmailMessage = {
   to: string;
@@ -13,7 +17,7 @@ export type EmailMessage = {
 };
 
 export type SendResult =
-  | { status: "sent"; provider: "resend" | "mailpit"; id: string }
+  | { status: "sent"; provider: "resend" | "smtp" | "mailpit"; id: string }
   | { status: "skipped"; reason: string }
   | { status: "failed"; error: string };
 
@@ -27,8 +31,11 @@ function parseFrom(from: string) {
 }
 
 /**
- * Sends one email.
- *   * Production: Resend (free tier: 3,000 emails a month, 100 a day).
+ * Sends one email, through the first provider that is configured:
+ *   * Resend (needs a domain you own; free tier 100 emails a day).
+ *   * SMTP, e.g. a dedicated Gmail account with an app password (free,
+ *     500 emails a day). Once per run duplicates are prevented by the
+ *     reminder_log claim, not by the provider.
  *   * Local development: Mailpit, which `supabase start` runs. Nothing
  *     leaves the computer; open http://127.0.0.1:54324 to read the email.
  *   * Neither configured: nothing is sent and the caller records "skipped",
@@ -37,7 +44,11 @@ function parseFrom(from: string) {
  * stop a whole reminder run.
  */
 export async function sendEmail(message: EmailMessage): Promise<SendResult> {
-  const from = serverEnv.EMAIL_FROM ?? DEFAULT_FROM;
+  const smtp = smtpOptions(serverEnv);
+  const from =
+    (smtp ? smtpFrom(serverEnv.EMAIL_FROM, serverEnv.SMTP_USER) : undefined) ??
+    serverEnv.EMAIL_FROM ??
+    DEFAULT_FROM;
   const timeout = AbortSignal.timeout(10_000);
 
   try {
@@ -76,6 +87,29 @@ export async function sendEmail(message: EmailMessage): Promise<SendResult> {
         };
       }
       return { status: "sent", provider: "resend", id: body.id };
+    }
+
+    if (smtp) {
+      const transport = nodemailer.createTransport(smtp);
+      try {
+        const info = await transport.sendMail({
+          from,
+          to: message.to,
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+          headers: message.headers,
+        });
+        if (info.rejected.length > 0) {
+          return {
+            status: "failed",
+            error: "SMTP server rejected the address",
+          };
+        }
+        return { status: "sent", provider: "smtp", id: info.messageId };
+      } finally {
+        transport.close();
+      }
     }
 
     if (serverEnv.MAILPIT_URL && process.env.NODE_ENV !== "production") {

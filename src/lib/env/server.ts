@@ -18,8 +18,15 @@ const optional = <T extends z.ZodType>(schema: T) =>
 const serverEnvSchema = z.object({
   SUPABASE_SECRET_KEY: optional(z.string().min(1)),
   RESEND_API_KEY: optional(z.string().min(1)),
-  // "Life Admin Vault <reminders@your-domain.is-a.dev>"
+  // "Life Admin Vault <you@example.com>". With Gmail it must be the Gmail
+  // address itself (Gmail rewrites any other sender).
   EMAIL_FROM: optional(z.string().min(3)),
+  // Any SMTP server, e.g. a dedicated Gmail account: smtp.gmail.com, 587,
+  // the Gmail address, and an app password (needs 2-Step Verification).
+  SMTP_HOST: optional(z.string().min(1)),
+  SMTP_PORT: optional(z.coerce.number().int().min(1).max(65535)),
+  SMTP_USER: optional(z.string().min(1)),
+  SMTP_PASSWORD: optional(z.string().min(1)),
   CRON_SECRET: optional(z.string().min(32)),
   UNSUBSCRIBE_SECRET: optional(z.string().min(32)),
   DEMO_EMAIL: optional(z.email()),
